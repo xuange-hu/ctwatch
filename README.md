@@ -1,5 +1,10 @@
 # ctwatch
 
+[![ci](https://github.com/xuange-hu/ctwatch/actions/workflows/ci.yml/badge.svg)](https://github.com/xuange-hu/ctwatch/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+
 > **证书透明度 / 品牌仿冒** · 零依赖 · 证据式输出 · 两种格式同一结论
 
 ## 定位（一句话）
@@ -7,6 +12,17 @@
 
 ## 市场痛点
 品牌域名被仿冒签发后才被发现；人工盯 CT feed 不现实，同形字（rn→m）肉眼难辨。
+
+## 安装
+
+```bash
+git clone https://github.com/xuange-hu/ctwatch
+cd ctwatch
+pip install -e .
+ctwatch --help
+```
+
+装完就有 `ctwatch` 命令；也可以不装，直接 `python -m ctwatch`。
 
 ## 三步跑通
 
