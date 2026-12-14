@@ -5,15 +5,30 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 
-> **证书透明度 / 品牌仿冒** · 零依赖 · 证据式输出 · 两种格式同一结论
+**English** · [简体中文](README_CN.md)
 
-## 定位（一句话）
-对 CT 日志新增证书做域名仿冒检测（编辑距离 + 同形字替换）、通配符证书和异常签发者发现。
+> Certificate Transparency / brand impersonation · zero dependencies ·
+> evidence-first · text and JSON come from the same `Report`
 
-## 市场痛点
-品牌域名被仿冒签发后才被发现；人工盯 CT feed 不现实，同形字（rn→m）肉眼难辨。
+## What it answers
 
-## 安装
+A new certificate for a domain that is *almost* yours is issued several times a
+day, and nobody watches the CT feed by hand. `ctwatch` reads certificate entries
+and answers three questions about each one:
+
+1. Is this name a lookalike of a domain I protect — edit distance, digit
+   substitution (`examp1e.com`), homoglyph substitution (`rnicrosoft.com`)?
+2. Is it a wildcard that covers far more hosts than the brand needs?
+3. Was it signed by an issuer that is not on my list?
+
+## Why this exists
+
+Takedown starts too late because discovery is manual. Two details make manual
+review fail: `rn` reads as `m` at a glance, and `1` reads as `l`. Both are
+detected here deterministically, with the exact string that triggered the
+finding — so a takedown request has evidence attached, not a hunch.
+
+## Install
 
 ```bash
 git clone https://github.com/xuange-hu/ctwatch
@@ -22,58 +37,98 @@ pip install -e .
 ctwatch --help
 ```
 
-装完就有 `ctwatch` 命令；也可以不装，直接 `python -m ctwatch`。
+No install needed: `python -m ctwatch` works from the checkout.
 
-## 三步跑通
+## Three steps
 
 ```bash
-cd ctwatch
-python -m ctwatch demo --dir demo-out --format text
+python -m ctwatch demo --dir demo-out            # 1. four entries, three bad
+python -m ctwatch watch entries.json --protected example.com,microsoft.com   # 2. your own CT export
+python -m ctwatch demo --format json             # 3. same report, structured
 ```
 
-真实输出要点：examp1e.com / rnicrosoft.com 判 CW002 critical；*.example.com 判 CW001；Unknown CA 判 CW003
+Step 1 prints this (measured on this machine):
 
-不传 `--format` 默认 text；传 `--format json` 得到结构化结果，两种格式**共用同一 Report**，结论一致。
-`--fail-on` 可设门禁（默认 none，不拦截）；有发现时按严重级返回 exit 1。
+```text
+ctwatch report
+  certs seen : 4
+  findings   : 4
+  [critical] CW002 entry#0 lookalike of protected domain example.com (homoglyph-substitution)
+             evidence: examp1e.com
+  [medium  ] CW001 entry#1 wildcard certificate covers many hosts
+             evidence: *.example.com
+  [critical] CW002 entry#3 lookalike of protected domain microsoft.com (homoglyph-substitution)
+             evidence: rnicrosoft.com
+  [high    ] CW003 entry#3 issuer Unknown CA not in allow-list
+             evidence: rnicrosoft.com
+  note: lookalike detection is heuristic; human review required before takedown requests
+```
 
-## 配置文件
-`config/example.yaml` 给出关键可调参数（本工具本体零依赖，配置示例用于说明可调维度与集成方式）。
+## Rules
 
-## 验证标准
+| id | severity | what it means |
+| --- | --- | --- |
+| CW001 | medium | wildcard certificate (`*.example.com`) — normal for a CDN, suspicious for a brand |
+| CW002 | critical | lookalike of a protected domain: edit distance 1, digit substitution, or homoglyph |
+| CW003 | high | issuer not in the allow-list (an unknown CA issuing your name is the interesting case) |
+
+The report always ends with a note saying the detection is heuristic and that a
+human decides before a takedown request. That sentence is part of the output on
+purpose: a tool that implies certainty about impersonation is dangerous.
+
+## Text and JSON are the same report
+
+`--format text` (default) is for a human, `--format json` for a pipeline; both
+render one `Report`, so counts and rule ids cannot disagree.
+`--fail-on critical|high|medium|low|none` decides the exit code and defaults to
+`none` — a feed with a wildcard certificate should not break your build by
+default.
+
+## Configuration
+
+`config/example.yaml` holds the protected-domain list, the issuer allow-list and
+the lookalike thresholds. The tool itself has no dependencies.
+
+## Verify it
 
 ```bash
 PYTHONPATH=src python -m pytest -q -o addopts=
 ```
 
-- 全部测试通过（本仓 9 项）
-- text 与 json 的 finding 数与规则号一致
-- demo 在干净目录可复现，输出含真实证据行
-- 空输入必须产出可见 note（「无发现 ≠ 安全」）
+- every test passes (9 in this repository)
+- text and JSON agree on finding count and rule ids
+- the demo is reproducible in a clean directory and prints real evidence lines
+- empty input must produce a visible note — "no anomaly here" is not "no
+  certificate was issued"
 
-## 设计身份
+## Design rules
 
-1. **证据可复核**：每条结论带行号 + 原始证据行，能自己验证而非被信任。
-2. **静默即失败**：无命中时显式说明检测边界，不让用户误以为通过即安全。
-3. **异常兜底宽**：解析失败给明确错误，不吞掉、不裸栈。
+1. **Evidence you can re-check.** Every conclusion carries the entry index and
+   the exact name that triggered it.
+2. **Silence is failure.** With no hits the report states that feed completeness
+   was not verified.
+3. **Heuristic, and says so.** The last line of every report is the human-review
+   reminder.
 
-## 可扩展方向
-接入 crt.sh / CT streaming API；OCSP 状态核验；自动生成 takedown 证据包
+## Roadmap
 
-## 许可
+Read the CT log API directly (streaming, resumable); cluster findings by
+registrar; emit a ready-to-send takedown draft per cluster.
+
+## License
+
 MIT · xuange-hu
 
-## 同一支工具箱
+## Same fleet
 
-单点工具各自好用，合起来才是流程：[seclint](https://github.com/xuange-hu/seclint)
-按文件名把配置分派给十个审计器（Dockerfile / compose / .env / TLS / sshd /
-sudoers / crontab / GitHub Actions / 密钥 / 镜像层），把各自的 SARIF 归并成一份报告，
-并标出「两个不共享代码的引擎在同一行上都反对」的那几行。
+Single-purpose tools are useful alone and a process together:
+[seclint](https://github.com/xuange-hu/seclint) dispatches files by name to ten
+auditors and merges their SARIF into one report, marking lines where two engines
+that share no code object to the same place.
 
-其余工具：`entropy-lens`（熵扫描）、`jwt-forensics`（JWT 拆解）、
-`gitscrub`（历史里的密钥）、`constant-time-audit`（时序侧信道候选点）、
-`blast-radius`（凭据可达性）、`attest-chain`（声明与产物一致）、
-`policy-ce-engine`（工具调用序列策略）、`prompt-inject-lint` / `mnemovet`
-（注入诱导模式）、`sbom-poison-diff`（SBOM 投毒信号）、`pqscope`（后量子迁移）、
-`ctwatch`（CT 新证书）、`bpfwarden`（eBPF 静态审计）、`workflowlint`（CI 配置）。
+The rest: `entropy-lens`, `jwt-forensics`, `gitscrub`, `constant-time-audit`,
+`blast-radius`, `attest-chain`, `policy-ce-engine`, `prompt-inject-lint` /
+`mnemovet`, `sbom-poison-diff`, `pqscope`, `ctwatch`, `bpfwarden`,
+`workflowlint`.
 
-全库索引在 [@xuange-hu](https://github.com/xuange-hu)。
+Full index: [@xuange-hu](https://github.com/xuange-hu).
