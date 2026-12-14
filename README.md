@@ -1,0 +1,47 @@
+# ctwatch
+
+> **证书透明度 / 品牌仿冒** · 零依赖 · 证据式输出 · 两种格式同一结论
+
+## 定位（一句话）
+对 CT 日志新增证书做域名仿冒检测（编辑距离 + 同形字替换）、通配符证书和异常签发者发现。
+
+## 市场痛点
+品牌域名被仿冒签发后才被发现；人工盯 CT feed 不现实，同形字（rn→m）肉眼难辨。
+
+## 三步跑通
+
+```bash
+cd ctwatch
+python -m ctwatch demo --dir demo-out --format text
+```
+
+真实输出要点：examp1e.com / rnicrosoft.com 判 CW002 critical；*.example.com 判 CW001；Unknown CA 判 CW003
+
+不传 `--format` 默认 text；传 `--format json` 得到结构化结果，两种格式**共用同一 Report**，结论一致。
+`--fail-on` 可设门禁（默认 none，不拦截）；有发现时按严重级返回 exit 1。
+
+## 配置文件
+`config/example.yaml` 给出关键可调参数（本工具本体零依赖，配置示例用于说明可调维度与集成方式）。
+
+## 验证标准
+
+```bash
+PYTHONPATH=src python -m pytest -q -o addopts=
+```
+
+- 全部测试通过（本仓 9 项）
+- text 与 json 的 finding 数与规则号一致
+- demo 在干净目录可复现，输出含真实证据行
+- 空输入必须产出可见 note（「无发现 ≠ 安全」）
+
+## 设计身份
+
+1. **证据可复核**：每条结论带行号 + 原始证据行，能自己验证而非被信任。
+2. **静默即失败**：无命中时显式说明检测边界，不让用户误以为通过即安全。
+3. **异常兜底宽**：解析失败给明确错误，不吞掉、不裸栈。
+
+## 可扩展方向
+接入 crt.sh / CT streaming API；OCSP 状态核验；自动生成 takedown 证据包
+
+## 许可
+MIT · xuange-hu

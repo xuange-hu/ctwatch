@@ -1,0 +1,6 @@
+# 保护域名与签发者白名单
+protected:
+  - example.com
+  - microsoft.com
+issuers_allow:
+  - DigiCert
